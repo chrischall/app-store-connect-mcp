@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "chrischall",
   "owner": {
-    "name": "Chris Chall",
+    "name": "Chris Hall",
     "email": "chris.c.hall@gmail.com"
   },
   "metadata": {
@@ -17,7 +17,7 @@
       "description": "App Store Connect tools for Claude — apps, TestFlight, customer reviews, sales/finance reports, and team users via MCP",
       "version": "1.4.0",
       "author": {
-        "name": "Chris Chall"
+        "name": "Chris Hall"
       },
       "homepage": "https://github.com/chrischall/app-store-connect-mcp",
       "repository": "https://github.com/chrischall/app-store-connect-mcp",

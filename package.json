@@ -44,7 +44,8 @@
     "dev": "node --env-file=.env dist/index.js",
     "test": "npm run typecheck && vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.test.json"
+    "typecheck": "tsc -p tsconfig.test.json",
+    "skills:check": "mcp-utils-skill-sections --check"
   },
   "dependencies": {
     "@chrischall/mcp-utils": "^3.13.0",
