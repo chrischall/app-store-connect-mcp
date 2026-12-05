@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, confirmPreview } from '@chrischall/mcp-utils/test';
 import type { ServerContext } from '@modelcontextprotocol/server';
-import { writeHarness, phaseOne } from './helpers.js';
+import { writeHarness, type WritePreview } from './helpers.js';
 import { client, idSegment } from '../src/client.js';
 import { getApp, listAppStoreVersions, getAppInfos, registerAppTools } from '../src/tools/apps.js';
 import {
@@ -65,10 +65,10 @@ describe('ID path segments cannot retarget requests', () => {
   it('the previewed path is exactly the path that will be sent', async () => {
     const harness = await writeHarness();
     try {
-      const { preview, confirmToken } = await phaseOne(harness, 'delete_beta_tester', { betaTesterId: 'abc-123' });
+      const { preview, confirmToken } = await confirmPreview(harness, 'delete_beta_tester', { betaTesterId: 'abc-123' });
       reqSpy.mockResolvedValueOnce(null as never);
       await harness.callTool('delete_beta_tester', { betaTesterId: 'abc-123', confirmToken });
-      expect(reqSpy).toHaveBeenCalledWith('DELETE', preview.path);
+      expect(reqSpy).toHaveBeenCalledWith('DELETE', (preview as WritePreview).path);
     } finally {
       await harness.close();
     }

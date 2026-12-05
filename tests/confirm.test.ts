@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
-import { parseToolResult, type TestHarness } from '@chrischall/mcp-utils/test';
+import { parseToolResult, type TestHarness, confirmPreview } from '@chrischall/mcp-utils/test';
 import { CONFIRM_FLOW_SENTENCE, CONFIRM_INJECTION_RULE } from '@chrischall/mcp-utils';
 import { client } from '../src/client.js';
-import { writeHarness, phaseOne } from './helpers.js';
+import { writeHarness } from './helpers.js';
 
 const GATED_TOOLS = [
   'invite_beta_tester',
@@ -65,7 +65,7 @@ describe('confirmation gate', () => {
 
   it('the phase-1 preview shows the exact request and the public-visibility note', async () => {
     harness = await writeHarness();
-    const { preview } = (await phaseOne(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' })) as unknown as {
+    const { preview } = (await confirmPreview(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' })) as unknown as {
       preview: Record<string, unknown>;
     };
     expect(preview).toMatchObject({
@@ -81,7 +81,7 @@ describe('confirmation gate', () => {
   it('replaying a used token is refused as TOKEN_REUSED and writes nothing more', async () => {
     harness = await writeHarness();
     const args = { betaTesterId: 't1' };
-    const { confirmToken } = await phaseOne(harness, 'delete_beta_tester', args);
+    const { confirmToken } = await confirmPreview(harness, 'delete_beta_tester', args);
     await harness.callTool('delete_beta_tester', { ...args, confirmToken });
     expect(reqSpy).toHaveBeenCalledTimes(1);
 
@@ -93,7 +93,7 @@ describe('confirmation gate', () => {
 
   it('changing an argument between the phases is refused as DRAFT_CHANGED and writes nothing', async () => {
     harness = await writeHarness();
-    const { confirmToken } = await phaseOne(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
+    const { confirmToken } = await confirmPreview(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
     const changed = await harness.callTool('respond_to_review', { reviewId: 'r9', responseBody: 'Something else', confirmToken });
     expect(changed.isError).toBe(true);
     const body = parseToolResult<Rejection>(changed);
@@ -104,7 +104,7 @@ describe('confirmation gate', () => {
 
   it('a token issued for one target does not act on another', async () => {
     harness = await writeHarness();
-    const { confirmToken } = await phaseOne(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['DEVELOPER'], allAppsVisible: true });
+    const { confirmToken } = await confirmPreview(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['DEVELOPER'], allAppsVisible: true });
     const other = await harness.callTool('invite_user', { email: 'x@y.com', firstName: 'A', lastName: 'B', roles: ['DEVELOPER'], allAppsVisible: true, confirmToken });
     expect(other.isError).toBe(true);
     expect(parseToolResult<Rejection>(other).status).toBe('confirmation-rejected');

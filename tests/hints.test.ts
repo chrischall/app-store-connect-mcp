@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { UNTRUSTED_CONTENT_RULE } from '@chrischall/mcp-utils';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, expectMintHintContract, listRegisteredTools, mintHintReport, textOf, type ListedTool } from '@chrischall/mcp-utils/test';
 import { client } from '../src/client.js';
 import { registerAppTools } from '../src/tools/apps.js';
 import { registerTestFlightTools } from '../src/tools/testflight.js';
@@ -9,19 +9,12 @@ import { registerSalesTools } from '../src/tools/sales.js';
 import { registerUserTools } from '../src/tools/users.js';
 import { registerHealthcheckTools } from '../src/tools/health.js';
 import { buildAppDirectory, loadAppDirectory, APP_LIST_TIMEOUT_MS, type AppDirectory } from '../src/tools/app-labels.js';
-import { textOf } from './helpers.js';
 
-type Listed = {
-  name: string;
-  annotations?: { readOnlyHint?: boolean };
+/** A served tool, with the schema and hint fields these tests read. */
+type Listed = ListedTool & {
   inputSchema: { properties: Record<string, any> };
   _meta?: { mint?: Record<string, any> };
 };
-
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const ANSWERING = ['whats-new', 'whats-due', 'whats-on'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
 
 function register(apps: AppDirectory | null) {
   return (server: Parameters<typeof registerAppTools>[0]) => {
@@ -35,10 +28,7 @@ function register(apps: AppDirectory | null) {
 }
 
 async function served(apps: AppDirectory | null = null): Promise<Listed[]> {
-  const h = await createTestHarness(register(apps));
-  const { tools } = await h.client.listTools();
-  await h.close();
-  return tools as Listed[];
+  return (await listRegisteredTools(register(apps))) as Listed[];
 }
 
 const APPS = buildAppDirectory([
@@ -49,47 +39,24 @@ const APPS = buildAppDirectory([
 afterEach(() => vi.restoreAllMocks());
 
 describe('_meta.mint hints', () => {
-  it('every tool except the healthcheck carries a hint in the contract’s shape', async () => {
-    const tools = await served(APPS);
-    expect(tools).toHaveLength(22);
-    for (const t of tools) {
-      if (t.name.endsWith('_healthcheck')) {
-        expect(t._meta?.mint, t.name).toBeUndefined();
-        continue;
-      }
-      const m = t._meta?.mint;
-      expect(m, t.name).toBeDefined();
-      expect(Object.keys(m!).every((k) => KEYS.includes(k)), t.name).toBe(true);
-      expect(DOMAINS).toContain(m!.domain);
-      expect(m!.domain, t.name).toBe('work');
-      expect(INTENTS, t.name).toContain(m!.intent);
-      if (m!.aliases) {
-        expect(m!.aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of m!.aliases) {
-          expect(a.length, t.name).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-        }
-      }
-      if (m!.subject) expect(t.inputSchema.properties, t.name).toHaveProperty(m!.subject);
-      if (m!.when) {
-        expect(t.inputSchema.properties, t.name).toHaveProperty(m!.when.start);
-        expect(t.inputSchema.properties, t.name).toHaveProperty(m!.when.end);
-      }
-    }
+  it('every tool except the healthcheck carries a valid work-domain hint', async () => {
+    expectMintHintContract(await served(APPS), { prefix: 'asc', domain: 'work' });
   });
 
-  it('puts canonical only on read-only reads that answer what’s new/due/on, at most one per intent', async () => {
-    const canonical = (await served(APPS)).filter((t) => t._meta?.mint?.canonical !== undefined);
-    const perIntent = new Map<string, number>();
-    for (const t of canonical) {
-      expect(t._meta!.mint!.canonical, t.name).toBe(true);
-      expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-      expect(ANSWERING, t.name).toContain(t._meta!.mint!.intent);
-      perIntent.set(t._meta!.mint!.intent, (perIntent.get(t._meta!.mint!.intent) ?? 0) + 1);
-    }
-    for (const [intent, n] of perIntent) expect(n, intent).toBe(1);
-    // The one question this MCP genuinely answers: new customer reviews. Nothing here is due or on.
-    expect(canonical.map((t) => t.name)).toEqual(['list_customer_reviews']);
+  it('groups the tools by intent; the one canonical read is new customer reviews', async () => {
+    const report = mintHintReport(await served(APPS), { prefix: 'asc', domain: 'work' });
+    // Nothing here is due or on a calendar, so the only canonical read is "what's new" in reviews.
+    expect(report.canonical).toEqual(['list_customer_reviews']);
+    expect(report.byIntent).toEqual({
+      lookup: [
+        'list_apps', 'get_app', 'list_app_store_versions', 'get_app_infos', 'get_build', 'list_beta_groups',
+        'list_beta_testers', 'get_customer_review', 'download_sales_report', 'download_finance_report',
+        'list_users', 'list_user_invitations',
+      ],
+      'whats-new': ['list_builds', 'list_customer_reviews'],
+      send: ['invite_beta_tester', 'respond_to_review', 'invite_user'],
+      change: ['delete_beta_tester', 'add_testers_to_beta_group', 'remove_testers_from_beta_group', 'submit_build_for_beta_review'],
+    });
   });
 
   it('gives the canonical review read its subject, a brief view and the everyday words', async () => {
@@ -102,21 +69,6 @@ describe('_meta.mint hints', () => {
       aliases: ['app reviews', 'reviews', 'ratings', 'stars', 'app store', 'customer feedback'],
     });
     expect(t.inputSchema.properties.view.enum).toEqual(['full', 'brief']);
-  });
-
-  it('marks writes as send or change, never canonical', async () => {
-    const writes = Object.fromEntries(
-      (await served(APPS)).filter((t) => t.annotations?.readOnlyHint === false).map((t) => [t.name, t._meta!.mint!.intent]),
-    );
-    expect(writes).toEqual({
-      invite_beta_tester: 'send',
-      invite_user: 'send',
-      respond_to_review: 'send',
-      delete_beta_tester: 'change',
-      add_testers_to_beta_group: 'change',
-      remove_testers_from_beta_group: 'change',
-      submit_build_for_beta_review: 'change',
-    });
   });
 });
 

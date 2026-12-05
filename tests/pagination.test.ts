@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import { client, paginate, nextUrlToPath, pageSize, paginateOpts, API_BASE } from '../src/client.js';
 import { listApps } from '../src/tools/apps.js';
 import type { AscEnvelope, AscResource } from '../src/types.js';
-import { textOf } from './helpers.js';
+import { textOf } from '@chrischall/mcp-utils/test';
 
 type Page = AscEnvelope<AscResource[]>;
 

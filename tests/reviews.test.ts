@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import { UNTRUSTED_CONTENT_RULE, UNTRUSTED_DESCRIPTION_SUFFIX } from '@chrischall/mcp-utils';
 import { client } from '../src/client.js';
 import { listCustomerReviews, getCustomerReview } from '../src/tools/reviews.js';
-import { writeHarness, phaseOne, confirmedCall, textOf } from './helpers.js';
+import { writeHarness, type WritePreview } from './helpers.js';
+import { confirmPreview, callConfirmed, textOf } from '@chrischall/mcp-utils/test';
 
 describe('reviews tools', () => {
   let reqSpy: MockInstance<typeof client.request>;
@@ -55,7 +56,7 @@ describe('reviews tools', () => {
     } as never);
     const harness = await writeHarness();
     try {
-      await confirmedCall(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
+      await callConfirmed(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
     } finally {
       await harness.close();
     }
@@ -72,12 +73,12 @@ describe('reviews tools', () => {
   it('respondToReview: phase 1 returns the preview and makes NO network call', async () => {
     const harness = await writeHarness();
     try {
-      const body = await phaseOne(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
+      const body = await confirmPreview(harness, 'respond_to_review', { reviewId: 'r9', responseBody: 'Thanks!' });
       expect(reqSpy).not.toHaveBeenCalled();
-      expect(body.preview.method).toBe('POST');
-      expect(body.preview.path).toBe('/v1/customerReviewResponses');
-      expect(body.preview.willSend.data.attributes.responseBody).toBe('Thanks!');
-      expect(body.preview.note).toMatch(/publicly visible/);
+      expect((body.preview as WritePreview).method).toBe('POST');
+      expect((body.preview as WritePreview).path).toBe('/v1/customerReviewResponses');
+      expect((body.preview as WritePreview).willSend.data.attributes.responseBody).toBe('Thanks!');
+      expect((body.preview as WritePreview).note).toMatch(/publicly visible/);
     } finally {
       await harness.close();
     }
