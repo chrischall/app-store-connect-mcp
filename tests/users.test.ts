@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { client } from '../src/client.js';
 import { listUsers, listUserInvitations } from '../src/tools/users.js';
-import { writeHarness, phaseOne, confirmedCall, textOf } from './helpers.js';
+import { writeHarness, type WritePreview } from './helpers.js';
+import { confirmPreview, callConfirmed, textOf } from '@chrischall/mcp-utils/test';
 
 describe('users tools', () => {
   let reqSpy: MockInstance<typeof client.request>;
@@ -53,7 +54,7 @@ describe('users tools', () => {
     } as never);
     const harness = await writeHarness();
     try {
-      await confirmedCall(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['DEVELOPER'], allAppsVisible: true });
+      await callConfirmed(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['DEVELOPER'], allAppsVisible: true });
     } finally {
       await harness.close();
     }
@@ -83,7 +84,7 @@ describe('users tools', () => {
     } as never);
     const harness = await writeHarness();
     try {
-      await confirmedCall(harness, 'invite_user', {
+      await callConfirmed(harness, 'invite_user', {
         email: 'a@b.com',
         firstName: 'A',
         lastName: 'B',
@@ -134,12 +135,12 @@ describe('users tools', () => {
   it('inviteUser: phase 1 returns the preview and makes NO network call', async () => {
     const harness = await writeHarness();
     try {
-      const body = await phaseOne(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['ADMIN'], allAppsVisible: true });
+      const body = await confirmPreview(harness, 'invite_user', { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['ADMIN'], allAppsVisible: true });
       expect(reqSpy).not.toHaveBeenCalled();
-      expect(body.preview.method).toBe('POST');
-      expect(body.preview.path).toBe('/v1/userInvitations');
-      expect(body.preview.action).toMatch(/ADMIN/);
-      expect(body.preview.willSend.data.attributes.roles).toEqual(['ADMIN']);
+      expect((body.preview as WritePreview).method).toBe('POST');
+      expect((body.preview as WritePreview).path).toBe('/v1/userInvitations');
+      expect((body.preview as WritePreview).action).toMatch(/ADMIN/);
+      expect((body.preview as WritePreview).willSend.data.attributes.roles).toEqual(['ADMIN']);
     } finally {
       await harness.close();
     }

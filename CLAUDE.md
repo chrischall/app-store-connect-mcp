@@ -6,7 +6,8 @@ MCP server for App Store Connect — apps, builds, TestFlight, customer reviews,
 
 ```bash
 npm run build        # tsc + esbuild bundle
-npm test             # typecheck (src, then src + tests via tsconfig.test.json) + vitest run
+npm test             # typecheck (src + tests, tsconfig.test.json) + vitest run
+npm run skills:check # skills/*/SKILL.md fleet sections match the built server (after build)
 npm run test:watch   # vitest in watch mode
 ```
 
@@ -29,7 +30,7 @@ src/
 
 All tools use `client.request()` against `https://api.appstoreconnect.apple.com/v1/...`. JWTs are minted on demand (ES256, 20-minute lifetime) and cached until 2 minutes before expiry. Each tool file exports handler functions and a `register*Tools(server)` function. `index.ts` imports and calls each registration function.
 
-Every write handler takes `(args, ctx)` and calls mcp-utils' `confirmWrite(ctx, { tool, action, message, summary, account: undefined, target, request: { method, path, body }, preview?, args, confirmToken })` after building its validated path and body and before `client.request()`. A client with elicitation gets a prompt; one without gets a phase-1 preview (method, path, `willSend` body) plus a `confirmToken`, and only a repeat call carrying it writes. The token binds the tool, target and `{ method, path, body }`, so changed arguments are refused as `DRAFT_CHANGED`. `MCP_CONFIRM_MODE` / `MCP_CONFIRM_ELICITATION` / `MCP_CONFIRM_TTL_SECONDS` / `MCP_CONFIRM_SECRET` are documented in the README. A new write tool takes `confirmToken: confirmTokenParam`, ends its description with `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}` (both from mcp-utils), and gets a phase-1 / phase-2 test through `tests/helpers.ts`. Reads that return third-party text (customer reviews) answer through mcp-utils' `untrustedResult` and append `UNTRUSTED_DESCRIPTION_SUFFIX` to their description.
+Every write handler takes `(args, ctx)` and calls mcp-utils' `confirmWrite(ctx, { tool, action, message, summary, account: undefined, target, request: { method, path, body }, preview?, args, confirmToken })` after building its validated path and body and before `client.request()`. A client with elicitation gets a prompt; one without gets a phase-1 preview (method, path, `willSend` body) plus a `confirmToken`, and only a repeat call carrying it writes. The token binds the tool, target and `{ method, path, body }`, so changed arguments are refused as `DRAFT_CHANGED`. `MCP_CONFIRM_MODE` / `MCP_CONFIRM_ELICITATION` / `MCP_CONFIRM_TTL_SECONDS` / `MCP_CONFIRM_SECRET` are documented in the README. A new write tool takes `confirmToken: confirmTokenParam`, ends its description with `${CONFIRM_FLOW_SENTENCE} ${CONFIRM_INJECTION_RULE}` (both from mcp-utils), and gets a phase-1 / phase-2 test through `writeHarness` (`tests/helpers.ts`) with `confirmPreview` / `callConfirmed` from `@chrischall/mcp-utils/test`. Reads that return third-party text (customer reviews) answer through mcp-utils' `untrustedResult` and append `UNTRUSTED_DESCRIPTION_SUFFIX` to their description.
 
 Sales/finance reports return gzipped TSVs — those handlers use `client.requestRaw()` (capped at `REPORT_MAX_BYTES` on the wire) and parse with `zlib.gunzipSync` capped at `REPORT_MAX_INFLATED_BYTES`; JSON responses are capped by the client's `maxResponseBytes`.
 
@@ -81,15 +82,7 @@ server.json         MCP registry server descriptor
 
 ## Versioning
 
-release-please owns the version — don't bump by hand. `package.json` is the source of truth; every other version-bearing file is kept in sync automatically via `release-please-config.json` → `extra-files`:
-
-- `manifest.json` `$.version`
-- `server.json` `$.version` and `$.packages[*].version`
-- `.claude-plugin/plugin.json` `$.version`
-- `.claude-plugin/marketplace.json` `$.plugins[*].version` and `$.metadata.version`
-- `src/index.ts` — the `version` constant carries a `// x-release-please-version` annotation (raw-file `extra-files` entry)
-
-`tests/version-sync.test.ts` (shared `versionSyncTest` from `@chrischall/mcp-utils/test`) asserts every `x-release-please-version` annotation in `src/` matches `package.json` — so a constant that drifts because its annotation went missing fails CI. Adding a new version-bearing constant? Tag the line with `// x-release-please-version` and the test picks it up automatically.
+Versioning, the version-carrying files and the release-please `extra-files` list follow `docs/fleet-conventions.md` in [`chrischall/workflows`](https://github.com/chrischall/workflows); `tests/packaging.test.ts` (`checkReleaseFiles`) and `tests/version-sync.test.ts` guard them here.
 
 <!-- pr-workflow:v3 -->
 ## Pull requests & release notes

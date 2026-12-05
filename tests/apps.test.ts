@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { client } from '../src/client.js';
 import { listApps, getApp, listAppStoreVersions, getAppInfos } from '../src/tools/apps.js';
-import { textOf } from './helpers.js';
+import { textOf } from '@chrischall/mcp-utils/test';
 
 describe('apps tools', () => {
   let reqSpy: MockInstance<typeof client.request>;

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import { gzipSync } from 'zlib';
 import { client } from '../src/client.js';
 import { downloadSalesReport, downloadFinanceReport, parseGzippedTsv, REPORT_MAX_INFLATED_BYTES } from '../src/tools/sales.js';
-import { textOf } from './helpers.js';
+import { textOf } from '@chrischall/mcp-utils/test';
 
 function makeGzippedTsv(rows: string[][]): Buffer {
   const tsv = rows.map((r) => r.join('\t')).join('\n');

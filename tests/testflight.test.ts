@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import type { TestHarness } from '@chrischall/mcp-utils/test';
 import { client } from '../src/client.js';
 import { listBuilds, getBuild, listBetaGroups, listBetaTesters } from '../src/tools/testflight.js';
-import { writeHarness, phaseOne, confirmedCall, textOf } from './helpers.js';
+import { writeHarness, type WritePreview } from './helpers.js';
+import { confirmPreview, callConfirmed, textOf } from '@chrischall/mcp-utils/test';
 
 describe('testflight tools', () => {
   let reqSpy: MockInstance<typeof client.request>;
@@ -82,7 +83,7 @@ describe('testflight tools', () => {
       reqSpy.mockResolvedValueOnce({
         data: { type: 'betaTesters', id: 'newid', attributes: { email: 'a@b.com', firstName: 'A', lastName: 'B', state: 'INVITED' } },
       } as never);
-      await confirmedCall(harness, 'invite_beta_tester', { email: 'a@b.com', firstName: 'A', lastName: 'B', betaGroupIds: ['g1', 'g2'], buildIds: ['b1'] });
+      await callConfirmed(harness, 'invite_beta_tester', { email: 'a@b.com', firstName: 'A', lastName: 'B', betaGroupIds: ['g1', 'g2'], buildIds: ['b1'] });
       expect(reqSpy).toHaveBeenCalledTimes(1);
       expect(reqSpy).toHaveBeenCalledWith(
         'POST',
@@ -104,14 +105,14 @@ describe('testflight tools', () => {
       reqSpy.mockResolvedValueOnce({
         data: { type: 'betaTesters', id: 'x', attributes: { email: 'a@b.com' } },
       } as never);
-      await confirmedCall(harness, 'invite_beta_tester', { email: 'a@b.com' });
+      await callConfirmed(harness, 'invite_beta_tester', { email: 'a@b.com' });
       const body = reqSpy.mock.calls[0]![2] as { data: { relationships?: unknown } };
       expect(body.data.relationships).toBeUndefined();
     });
 
     it('deleteBetaTester: DELETE /v1/betaTesters/{id}', async () => {
       reqSpy.mockResolvedValueOnce(null as never);
-      const result = await confirmedCall(harness, 'delete_beta_tester', { betaTesterId: 'tester1' });
+      const result = await callConfirmed(harness, 'delete_beta_tester', { betaTesterId: 'tester1' });
       expect(reqSpy).toHaveBeenCalledTimes(1);
       expect(reqSpy).toHaveBeenCalledWith('DELETE', '/v1/betaTesters/tester1');
       expect((result.content[0] as { text: string }).text).toContain('tester1');
@@ -119,7 +120,7 @@ describe('testflight tools', () => {
 
     it('addTestersToBetaGroup: posts to relationship endpoint', async () => {
       reqSpy.mockResolvedValueOnce(null as never);
-      await confirmedCall(harness, 'add_testers_to_beta_group', { betaGroupId: 'g1', betaTesterIds: ['t1', 't2'] });
+      await callConfirmed(harness, 'add_testers_to_beta_group', { betaGroupId: 'g1', betaTesterIds: ['t1', 't2'] });
       expect(reqSpy).toHaveBeenCalledTimes(1);
       expect(reqSpy).toHaveBeenCalledWith(
         'POST',
@@ -130,7 +131,7 @@ describe('testflight tools', () => {
 
     it('removeTestersFromBetaGroup: deletes from relationship endpoint', async () => {
       reqSpy.mockResolvedValueOnce(null as never);
-      await confirmedCall(harness, 'remove_testers_from_beta_group', { betaGroupId: 'g1', betaTesterIds: ['t1'] });
+      await callConfirmed(harness, 'remove_testers_from_beta_group', { betaGroupId: 'g1', betaTesterIds: ['t1'] });
       expect(reqSpy).toHaveBeenCalledTimes(1);
       expect(reqSpy).toHaveBeenCalledWith(
         'DELETE',
@@ -143,7 +144,7 @@ describe('testflight tools', () => {
       reqSpy.mockResolvedValueOnce({
         data: { type: 'betaAppReviewSubmissions', id: 'sub1', attributes: { betaReviewState: 'WAITING_FOR_REVIEW' } },
       } as never);
-      await confirmedCall(harness, 'submit_build_for_beta_review', { buildId: 'b1' });
+      await callConfirmed(harness, 'submit_build_for_beta_review', { buildId: 'b1' });
       expect(reqSpy).toHaveBeenCalledTimes(1);
       expect(reqSpy).toHaveBeenCalledWith('POST', '/v1/betaAppReviewSubmissions', {
         data: {
@@ -160,13 +161,13 @@ describe('testflight tools', () => {
       ['remove_testers_from_beta_group', { betaGroupId: 'g1', betaTesterIds: ['t1'] }, 'DELETE', '/v1/betaGroups/g1/relationships/betaTesters', true],
       ['submit_build_for_beta_review', { buildId: 'b1' }, 'POST', '/v1/betaAppReviewSubmissions', true],
     ] as const)('%s: phase 1 returns the preview and makes NO network call', async (name, args, method, path, hasBody) => {
-      const body = await phaseOne(harness, name, args);
+      const body = await confirmPreview(harness, name, args);
       expect(reqSpy).not.toHaveBeenCalled();
-      expect(body.preview.method).toBe(method);
-      expect(body.preview.path).toBe(path);
-      expect(typeof body.preview.action).toBe('string');
-      if (hasBody) expect(body.preview.willSend).toBeDefined();
-      else expect(body.preview.willSend).toBeUndefined();
+      expect((body.preview as WritePreview).method).toBe(method);
+      expect((body.preview as WritePreview).path).toBe(path);
+      expect(typeof (body.preview as WritePreview).action).toBe('string');
+      if (hasBody) expect((body.preview as WritePreview).willSend).toBeDefined();
+      else expect((body.preview as WritePreview).willSend).toBeUndefined();
     });
   });
 });
