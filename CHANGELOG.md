@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.1](https://github.com/chrischall/app-store-connect-mcp/compare/v1.4.0...v1.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#174](https://github.com/chrischall/app-store-connect-mcp/issues/174)) ([af2baa5](https://github.com/chrischall/app-store-connect-mcp/commit/af2baa5cad37cbdae106a5062130a782f1229411))
+* **deps:** Bump @chrischall/mcp-utils ([#167](https://github.com/chrischall/app-store-connect-mcp/issues/167)) ([89e2b67](https://github.com/chrischall/app-store-connect-mcp/commit/89e2b676463cae3560e9c1bdfe3db92700173a81))
+* **deps:** Bump cross-spawn ([#175](https://github.com/chrischall/app-store-connect-mcp/issues/175)) ([2a0aabf](https://github.com/chrischall/app-store-connect-mcp/commit/2a0aabf1780bed6402b54b921d0162c5855061fe))
+* **deps:** Bump the production-dependencies group with 2 updates ([#169](https://github.com/chrischall/app-store-connect-mcp/issues/169)) ([1e6f752](https://github.com/chrischall/app-store-connect-mcp/commit/1e6f75277afae0ea3e9e79e81881ccd420a5b6cc))
+
 ## [1.4.0](https://github.com/chrischall/app-store-connect-mcp/compare/v1.3.2...v1.4.0) (2026-11-04)
 
 
