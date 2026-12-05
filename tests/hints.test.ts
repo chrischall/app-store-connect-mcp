@@ -213,9 +213,25 @@ describe('view: brief on list_customer_reviews', () => {
     expect(body.untrusted_content).toBe(true);
     expect(body.note).toContain(UNTRUSTED_CONTENT_RULE);
     expect(body.data).toEqual([
-      'Great — 2026-11-01T10:00:00-07:00 — 5 stars, USA',
+      'Great — 2026-11-01 — 5 stars, USA',
       '(no title) — no date — 2 stars, GBR',
     ]);
+  });
+
+  it('puts the review date in the date slot as YYYY-MM-DD in the user’s zone, not Apple’s raw timestamp', async () => {
+    vi.stubEnv('MCP_USER_TZ', 'Asia/Tokyo');
+    try {
+      const body = await brief({ data: [review('r1', { rating: 4, title: 'Late', createdDate: '2026-11-01T20:00:00-07:00', territory: 'JPN' })] });
+      // 20:00 in California is the next morning in Tokyo.
+      expect(body.data).toEqual(['Late — 2026-11-02 — 4 stars, JPN']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('flattens a multi-line or control-character title onto one line', async () => {
+    const body = await brief({ data: [review('r1', { rating: 3, title: 'Two\nlines\u0007 here', createdDate: '2026-11-01', territory: 'USA' })] });
+    expect(body.data).toEqual(['Two lines here — 2026-11-01 — 3 stars, USA']);
   });
 
   it('caps every line at 120 characters, trimming the title', async () => {
@@ -230,12 +246,15 @@ describe('view: brief on list_customer_reviews', () => {
         review('r1', { rating: 1, title: '-- none', createdDate: '2026-11-01', territory: 'USA' }),
         review('r2', { rating: 2, title: '\\back', createdDate: '2026-11-01', territory: 'USA' }),
         review('r3', { rating: 3, title: '--dash', createdDate: '2026-11-01', territory: 'USA' }),
+        // A bare `--` would read `-- — …` once the date follows: a note to the gateway.
+        review('r4', { rating: 4, title: '--', createdDate: '2026-11-01', territory: 'USA' }),
       ],
     });
     expect(body.data).toEqual([
       '\\-- none — 2026-11-01 — 1 star, USA',
       '\\\\back — 2026-11-01 — 2 stars, USA',
       '--dash — 2026-11-01 — 3 stars, USA',
+      '\\-- — 2026-11-01 — 4 stars, USA',
     ]);
   });
 

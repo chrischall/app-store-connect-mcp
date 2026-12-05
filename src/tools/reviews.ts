@@ -5,7 +5,12 @@ import {
   CONFIRM_INJECTION_RULE,
   UNTRUSTED_CONTENT_RULE,
   UNTRUSTED_DESCRIPTION_SUFFIX,
+  briefDate,
+  briefLine,
+  briefResult,
+  briefViewParam,
   confirmTokenParam,
+  isBriefView,
   confirmWrite,
   minifiedResult,
   untrustedResult,
@@ -24,6 +29,9 @@ interface CustomerReviewAttrs {
   territory: string;
 }
 
+/** Who wrote the review text: every review result's envelope note is this plus {@link UNTRUSTED_CONTENT_RULE}. */
+const REVIEW_WHO_WROTE = 'The review fields title, body, reviewerNickname are third-party text written by members of the public.';
+
 /**
  * Customer review title/body/nickname are written by anyone with an Apple ID,
  * and this server also exposes tools that invite users, delete testers and
@@ -31,9 +39,7 @@ interface CustomerReviewAttrs {
  * envelope carrying this note, so the model reads the fence before any review
  * text (prompt-injection guard).
  */
-export const UNTRUSTED_REVIEW_NOTICE =
-  'The review fields title, body, reviewerNickname are third-party text written by members of the public. ' +
-  UNTRUSTED_CONTENT_RULE;
+export const UNTRUSTED_REVIEW_NOTICE = `${REVIEW_WHO_WROTE} ${UNTRUSTED_CONTENT_RULE}`;
 
 interface ReviewResponseAttrs {
   responseBody: string;
@@ -41,31 +47,21 @@ interface ReviewResponseAttrs {
   state: string;
 }
 
-/** The longest a brief line may be (the context-groups brief-view contract). */
-export const BRIEF_MAX = 120;
-
-/** The shortest a title is cut to before the rest of the line gives way too. */
-const TITLE_FLOOR = 24;
-
-const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, Math.max(n - 1, 0))}…` : s);
-
 /**
- * One review as a brief line: `title — <ISO date | no date> — <N stars>, <territory>`,
- * cut to at most {@link BRIEF_MAX} chars as a WHOLE, title first: the title
- * shortens (down to a floor) until the line fits, then the line itself is cut.
- * A title starting with `-- ` or `\` is escaped with one leading `\`, so a
- * reviewer can never write a line the gateway would read as a note.
+ * One review as a brief line: `title — <YYYY-MM-DD | no date> — <N stars>, <territory>`,
+ * via mcp-utils' {@link briefLine} (the context-groups brief-view contract:
+ * cut to 120 chars title first, a note-like title escaped with one `\`, the
+ * date read in the user's zone).
  */
 export function briefReviewLine(r: { title?: string | null; createdDate?: string | null; rating?: number | null; territory?: string | null }): string {
-  const raw = r.title?.trim() || '(no title)';
-  const title = raw.startsWith('-- ') || raw.startsWith('\\') ? `\\${raw}` : raw;
   const stars = typeof r.rating === 'number' ? `${r.rating} star${r.rating === 1 ? '' : 's'}` : 'unrated';
-  const tail = ` — ${r.createdDate || 'no date'} — ${stars}${r.territory ? `, ${r.territory}` : ''}`;
-  const room = Math.max(BRIEF_MAX - tail.length, Math.min(title.length, TITLE_FLOOR));
-  return cut(`${cut(title, room)}${tail}`, BRIEF_MAX);
+  return briefLine(
+    { title: r.title, date: briefDate(r.createdDate), status: `${stars}${r.territory ? `, ${r.territory}` : ''}` },
+    { untitled: '(no title)' },
+  );
 }
 
-export async function listCustomerReviews(args: { appId: string; limit?: number; rating?: number; territory?: string; sort?: 'createdDate' | '-createdDate' | 'rating' | '-rating'; auto_paginate?: boolean; view?: 'full' | 'brief' } = { appId: '' }): Promise<ToolResult> {
+export async function listCustomerReviews(args: { appId: string; limit?: number; rating?: number; territory?: string; sort?: 'createdDate' | '-createdDate' | 'rating' | '-rating'; auto_paginate?: boolean; view?: string } = { appId: '' }): Promise<ToolResult> {
   if (!args.appId) throw new Error('appId is required');
   const { items, pagination } = await paginate<AscResource<CustomerReviewAttrs>>(
     `/v1/apps/${idSegment(args.appId)}/customerReviews`,
@@ -86,15 +82,12 @@ export async function listCustomerReviews(args: { appId: string; limit?: number;
     createdDate: r.attributes?.createdDate,
     territory: r.attributes?.territory,
   }));
-  if (args.view === 'brief') {
+  if (isBriefView(args.view)) {
     // Review titles are third-party text, so the lines ride in the same
-    // untrusted-data envelope as the full view (as `data: string[]`). A line
-    // starting `-- ` is a note, not a review: `-- none` for an empty result,
-    // `-- more` when the page is partial (the API gives no total to quote).
-    const lines = reviews.map(briefReviewLine);
-    if (lines.length === 0) lines.push('-- none');
-    if (pagination.has_more) lines.push('-- more');
-    return untrustedResult(lines, { note: UNTRUSTED_REVIEW_NOTICE });
+    // untrusted-data envelope as the full view (as `data: string[]`): `-- none`
+    // for an empty result, `-- more` when the page is partial (the API gives
+    // no total to quote).
+    return briefResult(reviews.map(briefReviewLine), { more: pagination.has_more, whoWrote: REVIEW_WHO_WROTE });
   }
   return untrustedResult({ count: reviews.length, reviews, pagination }, { note: UNTRUSTED_REVIEW_NOTICE });
 }
@@ -155,10 +148,7 @@ export function registerReviewTools(server: McpServer, apps: AppDirectory | null
         rating: z.number().int().min(1).max(5).optional().describe('Filter by star rating (1-5)'),
         territory: z.string().optional().describe('Filter by territory code, e.g. USA, GBR, JPN'),
         sort: z.enum(['createdDate', '-createdDate', 'rating', '-rating']).optional().describe('Sort order (prefix - for descending)'),
-        view: z
-          .enum(['full', 'brief'])
-          .optional()
-          .describe('"full" (default) returns each review\'s fields; "brief" returns one line per review: title — <ISO date or "no date"> — <N stars>, <territory>.'),
+        view: briefViewParam(['full'], 'A review\'s brief status is `<N stars>, <territory>`.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: workMeta('whats-new', {

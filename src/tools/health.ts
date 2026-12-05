@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import { EdgeBlockedError, readEnvVar } from '@chrischall/mcp-utils';
+import { EdgeBlockedError, messageOf, readEnvVar } from '@chrischall/mcp-utils';
 import { registerCredentialHealthcheckTool } from '@chrischall/mcp-utils/healthcheck';
 import { client as defaultClient } from '../client.js';
 
@@ -36,7 +36,7 @@ export function classifyAscError(err: unknown): { kind: string; hint?: string } 
   // whose message says "HTTP 401") never reached Apple, so the JWT was not
   // judged. Decline it and let the helper report `edge_blocked`.
   if (err instanceof EdgeBlockedError) return undefined;
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = messageOf(err);
 
   // Our own resolver message, carried through so the hint names the specific
   // setting that is missing rather than the helper's generic "set the

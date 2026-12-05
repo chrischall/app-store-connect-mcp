@@ -17,7 +17,7 @@
  * start, still works.
  */
 import { z } from 'zod';
-import { McpToolError } from '@chrischall/mcp-utils';
+import { McpToolError, withTimeoutOr } from '@chrischall/mcp-utils';
 import { client as defaultClient, ascId } from '../client.js';
 import type { AscEnvelope, AscResource } from '../types.js';
 
@@ -67,20 +67,10 @@ export async function loadAppDirectory(
   timeoutMs: number = APP_LIST_TIMEOUT_MS,
   client: Pick<typeof defaultClient, 'request'> = defaultClient,
 ): Promise<AppDirectory | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
-    timer.unref();
-  });
   const listing = Promise.resolve()
     .then(() => client.request<AscEnvelope<AscResource<{ name?: string }>[]>>('GET', '/v1/apps', undefined, { limit: 200, 'fields[apps]': 'name' }))
-    .then((r) => buildAppDirectory((r.data ?? []).map((a) => ({ id: a.id, name: a.attributes?.name }))))
-    .catch(() => null);
-  try {
-    return await Promise.race([listing, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
+    .then((r) => buildAppDirectory((r.data ?? []).map((a) => ({ id: a.id, name: a.attributes?.name }))));
+  return withTimeoutOr(listing, timeoutMs, null);
 }
 
 /** The review read's `appId`: the app names as an enum when they were listed, else the plain id shape. */
