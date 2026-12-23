@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.2](https://github.com/chrischall/app-store-connect-mcp/compare/v1.4.1...v1.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#183](https://github.com/chrischall/app-store-connect-mcp/issues/183)) ([14f5f07](https://github.com/chrischall/app-store-connect-mcp/commit/14f5f0769a00a4f976696222b005eeed5cd62ad9))
+* **deps:** Bump the production-dependencies group with 2 updates ([#181](https://github.com/chrischall/app-store-connect-mcp/issues/181)) ([a801a2a](https://github.com/chrischall/app-store-connect-mcp/commit/a801a2a359b9d093140978961ed56b4eb6c4230c))
+
 ## [1.4.1](https://github.com/chrischall/app-store-connect-mcp/compare/v1.4.0...v1.4.1) (2026-12-15)
 
 
